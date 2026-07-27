@@ -1,7 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from items.services.cache import invalidate_stats_cache
-from items.services.importer import run_import
+from items.services.importer import run_import_and_invalidate_cache
 
 
 class Command(BaseCommand):
@@ -15,6 +14,5 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        summary = run_import(source=options["source"])
-        invalidate_stats_cache()
+        summary = run_import_and_invalidate_cache(source=options["source"])
         self.stdout.write(self.style.SUCCESS(f"Import finished: {summary}"))
