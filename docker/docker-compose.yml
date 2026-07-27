@@ -1,0 +1,99 @@
+x-build: &build
+  context: .
+  dockerfile: docker/Dockerfile
+  target: dev
+
+services:
+  db:
+    image: postgres:15
+    env_file: .env
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-items}
+      POSTGRES_USER: ${POSTGRES_USER:-items}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-items}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - import-demo
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-items}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    networks:
+      - import-demo
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build: *build
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    env_file: .env
+    networks:
+      - import-demo
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: *build
+    command: ["gunicorn", "djangoproject.wsgi:application", "--bind", "0.0.0.0:8000"]
+    env_file: .env
+    ports:
+      - "8000:8000"
+    networks:
+      - import-demo
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  celery_worker:
+    build: *build
+    command: ["celery", "-A", "djangoproject", "worker", "--loglevel=info", "--concurrency=2"]
+    env_file: .env
+    networks:
+      - import-demo
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 512m
+    cpus: 1.0
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+
+  celery_beat:
+    build: *build
+    command: ["celery", "-A", "djangoproject", "beat", "--loglevel=info"]
+    env_file: .env
+    networks:
+      - import-demo
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+
+networks:
+  import-demo:

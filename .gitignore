@@ -1,0 +1,23 @@
+/tmp/
+.venv/
+__pycache__/
+*.pyc
+db.sqlite3
+.env
+.idea
+
+# Import data держим в репо только committed mock-пример, реальные/скачанные
+# датасеты (в т.ч. полный CSV на 10М строк) не коммитим.
+data/*.csv
+!data/mock_data.csv
+
+# Celery / Redis локальные артефакты
+celerybeat-schedule
+celerybeat.pid
+dump.rdb
+
+# Инструменты
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
